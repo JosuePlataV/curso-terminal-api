@@ -1,0 +1,54 @@
+version: '3.8'
+
+services:
+  # Servicio para la aplicación Laravel. Se construye usando el Dockerfile.
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    volumes:
+      - .:/var/www/html # Monta tu directorio de proyecto local dentro del contenedor.
+    environment:
+      - DB_CONNECTION=mysql
+      - DB_HOST=db # 'db' es el nombre del servicio de la base de datos.
+      - DB_PORT=3306
+      - DB_DATABASE=curso_terminal
+      - DB_USERNAME=root
+      - DB_PASSWORD=test # Asegúrate de usar la misma contraseña aquí que en el servicio 'db'.
+
+  # Servidor web Nginx para manejar las peticiones HTTP y pasarlas a la aplicación.
+  nginx:
+    image: nginx:stable-alpine
+    ports:
+      - "8000:80" # Mapea el puerto 80 del contenedor al puerto 8000 de tu máquina.
+    volumes:
+      - .:/var/www/html # Sincroniza el código de tu proyecto.
+      - ./nginx/nginx.conf:/etc/nginx/conf.d/default.conf # Monta el archivo de configuración de Nginx.
+    depends_on:
+      - app # Nginx no se iniciará hasta que el servicio 'app' esté listo.
+
+  # Servidor de base de datos MySQL para tu aplicación.
+  db:
+    image: mysql:8.0
+    ports:
+      - "3306:3306" # Mapea el puerto de la base de datos para acceder desde tu máquina local.
+    environment:
+      - MYSQL_DATABASE=curso_terminal
+      - MYSQL_ROOT_PASSWORD=test # Define la contraseña del usuario root.
+    volumes:
+      - dbdata:/var/lib/mysql # Almacena los datos de forma persistente.
+
+  # Servidor de desarrollo de Vite, independiente de la aplicación PHP.
+  vite:
+    image: node:20-alpine
+    ports:
+      - "5173:5173" # Mapea el puerto del servidor de Vite.
+    volumes:
+      - .:/app # Sincroniza el código para la recarga en caliente.
+    working_dir: /app
+    command: sh -c "npm install && npx vite dev --host 0.0.0.0" # <-- Cambio aquí
+    tty: true
+    stdin_open: true
+
+volumes:
+  dbdata:
